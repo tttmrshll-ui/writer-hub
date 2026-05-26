@@ -92,6 +92,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const user = localStorage.getItem('writer_user');
     if (!user) return alert('Войдите, чтобы экспортировать ваши данные');
     const data = {
+      users: loadUsers(),
       books: JSON.parse(localStorage.getItem('books') || '[]'),
       currentBook: localStorage.getItem('currentBook') || null,
       notes: JSON.parse(localStorage.getItem('notes') || '[]'),
@@ -113,27 +114,38 @@ document.addEventListener('DOMContentLoaded', () => {
 
   importFile.addEventListener('change', (e) => {
     const user = localStorage.getItem('writer_user');
-    if (!user) return alert('Войдите, чтобы импортировать данные');
     const file = e.target.files[0];
     if (!file) return;
     const reader = new FileReader();
     reader.onload = () => {
       try {
         const obj = JSON.parse(reader.result);
-        if (obj.books) {
-          localStorage.setItem('books', JSON.stringify(obj.books));
+        // merge global users if present
+        if (obj.users) {
+          const existing = loadUsers();
+          const merged = Object.assign({}, existing, obj.users);
+          saveUsers(merged);
         }
-        if (obj.currentBook !== undefined && obj.currentBook !== null) {
-          localStorage.setItem('currentBook', String(obj.currentBook));
-        }
-        if (obj.notes) {
-          localStorage.setItem('notes', JSON.stringify(obj.notes));
-        }
-        if (obj.visual) {
-          localStorage.setItem('visual', JSON.stringify(obj.visual));
-        }
-        if (obj.effectDraft) {
-          localStorage.setItem('effectDraft', JSON.stringify(obj.effectDraft));
+        // per-user data import (requires logged-in user)
+        if (user) {
+          if (obj.books) {
+            localStorage.setItem('books', JSON.stringify(obj.books));
+          }
+          if (obj.currentBook !== undefined && obj.currentBook !== null) {
+            localStorage.setItem('currentBook', String(obj.currentBook));
+          }
+          if (obj.notes) {
+            localStorage.setItem('notes', JSON.stringify(obj.notes));
+          }
+          if (obj.visual) {
+            localStorage.setItem('visual', JSON.stringify(obj.visual));
+          }
+          if (obj.effectDraft) {
+            localStorage.setItem('effectDraft', JSON.stringify(obj.effectDraft));
+          }
+        } else if (!obj.users) {
+          // if not logged in and no users in file, nothing to import
+          return alert('Войдите, чтобы импортировать личные данные, или загрузите файл с учетными записями');
         }
         alert('Данные успешно импортированы');
       } catch (err) {
